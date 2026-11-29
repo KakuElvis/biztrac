@@ -499,17 +499,7 @@ export default function App() {
     }
 
     return (
-      <AuthScreen
-        onSwitchToAdmin={() => {
-          if (typeof window !== "undefined") {
-            const url = new URL(window.location.href);
-            url.pathname = "/admin";
-            url.searchParams.delete("screen");
-            window.history.pushState({ screen: "admin" }, "", url.toString());
-          }
-          setActiveScreen("admin");
-        }}
-      />
+      <AuthScreen />
     );
   }
 
