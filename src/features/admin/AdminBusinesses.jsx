@@ -17,6 +17,7 @@ import {
   ArrowDown,
   Eye,
   Sparkles,
+  FlaskConical,
 } from "lucide-react";
 import { formatCurrency } from "../../lib/formatters.js";
 import { AdminBusinessInspection } from "./AdminBusinessInspection.jsx";
@@ -24,6 +25,7 @@ import {
   listAdminBusinesses,
   overrideBusinessPlan,
   toggleBusinessSuspension,
+  revokeBusinessPilot,
   exportBusinessesCsv,
   impersonateBusiness,
 } from "../../services/adminService.js";
@@ -57,6 +59,9 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
   const [suspensionTarget, setSuspensionTarget] = useState(null);
   const [suspensionReason, setSuspensionReason] = useState("");
   const [suspensionSubmitting, setSuspensionSubmitting] = useState(false);
+  const [pilotTarget, setPilotTarget] = useState(null);
+  const [pilotReason, setPilotReason] = useState("");
+  const [pilotSubmitting, setPilotSubmitting] = useState(false);
   const [inspection, setInspection] = useState(null);
 
   const fetchBusinesses = useCallback(async () => {
@@ -220,6 +225,38 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
     }
   };
 
+  const handleOpenPilotRevoke = (biz) => {
+    setPilotTarget(biz);
+    setPilotReason("");
+  };
+
+  const handleClosePilotRevoke = () => {
+    setPilotTarget(null);
+    setPilotReason("");
+  };
+
+  const handleConfirmPilotRevoke = async (e) => {
+    e.preventDefault();
+    if (!pilotTarget) return;
+    if (!pilotReason.trim()) {
+      showToast("Enter a reason for ending this pilot.", { type: "warn" });
+      return;
+    }
+
+    try {
+      setPilotSubmitting(true);
+      await revokeBusinessPilot(pilotTarget.id, pilotReason);
+      showToast(`Pilot access for "${pilotTarget.name}" has been ended.`, { type: "success" });
+      handleClosePilotRevoke();
+      await fetchBusinesses();
+    } catch (err) {
+      console.error("[AdminBusinesses] Pilot revocation error:", err);
+      showToast(err.message || "Failed to end pilot access", { type: "error" });
+    } finally {
+      setPilotSubmitting(false);
+    }
+  };
+
   const handleExportCsv = () => {
     try {
       if (!businesses || !businesses.length) {
@@ -334,6 +371,11 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
                             Suspended
                           </span>
                         )}
+                        {biz.pilot_access?.status === "active" && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.2 text-[9px] font-black uppercase">
+                            <Sparkles className="h-2.5 w-2.5" /> Pilot
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-400 mt-0.5">
                         {biz.location || "Location not set"}
@@ -368,6 +410,12 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
                     ) : null}
                   </div>
 
+                  {biz.pilot_access?.status === "active" && biz.pilot_access.expires_at && (
+                    <div className="text-[10px] font-semibold text-violet-700">
+                      Pilot expires: {new Date(biz.pilot_access.expires_at).toLocaleDateString("en-GB")}
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl text-xs border border-slate-100">
                     <div>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">Products</span>
@@ -399,6 +447,17 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                         <span>Plan</span>
+                      </button>
+                    )}
+
+                    {adminRole === "super_admin" && biz.pilot_access?.status === "active" && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenPilotRevoke(biz)}
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-2 rounded-xl border border-violet-200 bg-violet-50 text-violet-700 font-bold text-xs shadow-2xs active:scale-95"
+                      >
+                        <FlaskConical className="h-3.5 w-3.5" />
+                        <span>End Pilot</span>
                       </button>
                     )}
 
@@ -540,6 +599,12 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
                             {biz.plan_tier || "free"}
                           </span>
                         </div>
+                        {biz.pilot_access?.status === "active" && (
+                          <div className="inline-flex items-center gap-1 mt-1 rounded-md bg-violet-50 text-violet-700 border border-violet-200 px-1.5 py-0.5 text-[9px] font-black uppercase">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            Pilot until {biz.pilot_access.expires_at ? new Date(biz.pilot_access.expires_at).toLocaleDateString("en-GB") : "—"}
+                          </div>
+                        )}
                         {biz.plan_expires_at ? (
                           <div className="text-[10px] text-slate-400 mt-0.5">
                             Expires: {new Date(biz.plan_expires_at).toLocaleDateString()}
@@ -581,6 +646,19 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
                             >
                               <Edit3 className="h-3 w-3" />
                               <span>Plan</span>
+                            </button>
+                          )}
+
+                          {/* Individual Pilot Revocation */}
+                          {adminRole === "super_admin" && biz.pilot_access?.status === "active" && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPilotRevoke(biz)}
+                              title="End this business's pilot access without changing its paid subscription"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-700 text-[11px] font-bold transition shadow-2xs"
+                            >
+                              <FlaskConical className="h-3 w-3" />
+                              <span>End Pilot</span>
                             </button>
                           )}
 
@@ -828,6 +906,71 @@ export function AdminBusinesses({ adminRole = "super_admin" }) {
                   className="px-4 py-2 rounded-xl bg-palm hover:bg-palmDeep text-white font-black shadow-xs transition active:scale-95 disabled:opacity-60"
                 >
                   {submitting ? "Saving..." : "Apply Plan Override"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Individual Pilot Revocation Modal */}
+      {pilotTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+            onClick={handleClosePilotRevoke}
+          />
+          <div className="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-violet-100 text-violet-700">
+                  <FlaskConical className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-ink">End Business Pilot</h3>
+                  <p className="text-xs text-slate-500">Business: {pilotTarget.name}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleClosePilotRevoke}
+                className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-slate-100"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmPilotRevoke} className="space-y-4 text-xs">
+              <div className="rounded-2xl border border-violet-200 bg-violet-50 p-3 text-violet-900 leading-relaxed">
+                This will immediately remove pilot entitlements for this business. It will <strong>not</strong> suspend the business, delete its data, or change its paid subscription fields. Access will fall back to the business's actual subscription entitlement.
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Reason for ending pilot</label>
+                <textarea
+                  rows={3}
+                  required
+                  maxLength={500}
+                  value={pilotReason}
+                  onChange={(e) => setPilotReason(e.target.value)}
+                  placeholder="e.g. Pilot concluded after business testing"
+                  className="w-full border border-slate-200 rounded-xl p-2.5 bg-slate-50 focus:outline-none focus:border-violet-400"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={handleClosePilotRevoke}
+                  className="px-4 py-2 rounded-xl text-slate-600 font-bold hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={pilotSubmitting || !pilotReason.trim()}
+                  className="px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-black shadow-xs transition active:scale-95 disabled:opacity-60"
+                >
+                  {pilotSubmitting ? "Ending Pilot..." : "Confirm End Pilot"}
                 </button>
               </div>
             </form>

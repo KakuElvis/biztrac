@@ -143,7 +143,7 @@ export function Dashboard({
             trend={summary.estimatedProfit < 0 ? "down" : "up"}
             onClick={() => onNavigate("reports")}
           />
-        ) : !effectiveIsCashier && (!plan || !plan.isPro) ? (
+        ) : !effectiveIsCashier && (!plan || !plan.isPro) && plan?.billingEnabled ? (
           <div
             role="button"
             tabIndex={0}

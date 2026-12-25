@@ -104,6 +104,24 @@ export async function listAdminBusinesses({
       ? data.total_count
       : items[0]?.total_count ?? items.length;
 
+  // Pilot entitlements are separate from paid subscription fields. Fetch them
+  // through a Super Admin-only RPC so the directory can show/revoke pilot access.
+  if (items.length > 0) {
+    const businessIds = items.map((business) => business.id).filter(Boolean);
+    const { data: pilotRows, error: pilotError } = await supabase.rpc(
+      "admin_get_business_pilot_access",
+      { p_business_ids: businessIds }
+    );
+    if (pilotError) throw pilotError;
+
+    const pilotByBusinessId = new Map(
+      (Array.isArray(pilotRows) ? pilotRows : []).map((pilot) => [pilot.business_id, pilot])
+    );
+    for (const business of items) {
+      business.pilot_access = pilotByBusinessId.get(business.id) || null;
+    }
+  }
+
   items.totalCount = totalCount;
   return items;
 }
@@ -167,6 +185,21 @@ export async function toggleBusinessSuspension(
     p_reason: reason.trim() || (suspend ? "Suspended by Super Admin" : "Reactivated by Super Admin"),
   });
 
+  if (error) throw error;
+  return data;
+}
+
+/** Revokes an individual business's active pilot entitlement. */
+export async function revokeBusinessPilot(businessId, reason = "") {
+  if (!businessId) throw new Error("Business ID is required.");
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error("Pilot access changes require a connected Supabase project.");
+  }
+
+  const { data, error } = await supabase.rpc("admin_revoke_business_pilot", {
+    p_business_id: businessId,
+    p_reason: reason.trim() || "Pilot access ended by Super Admin",
+  });
   if (error) throw error;
   return data;
 }
@@ -284,6 +317,42 @@ export function exportBusinessesCsv(businesses = []) {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
   return csvContent;
+}
+
+
+/** Fetches pilot registration settings through the Super Admin-only RPC. */
+export async function getPilotSettings() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error("Pilot controls require a connected Supabase project.");
+  }
+
+  const { data, error } = await supabase.rpc("admin_get_pilot_settings");
+  if (error) throw error;
+  return data;
+}
+
+/** Updates pilot registration state and optional duration through the audited RPC. */
+export async function setPilotRegistration({ registrationOpen, durationDays }) {
+  if (typeof registrationOpen !== "boolean") {
+    throw new Error("Choose whether pilot registration should be open or closed.");
+  }
+
+  const parsedDuration = durationDays == null || durationDays === ""
+    ? null
+    : Number(durationDays);
+  if (parsedDuration !== null && (!Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 365)) {
+    throw new Error("Pilot duration must be between 1 and 365 days.");
+  }
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error("Pilot controls require a connected Supabase project.");
+  }
+
+  const { data, error } = await supabase.rpc("admin_set_pilot_registration", {
+    p_registration_open: registrationOpen,
+    p_duration_days: parsedDuration,
+  });
+  if (error) throw error;
+  return data;
 }
 
 /**

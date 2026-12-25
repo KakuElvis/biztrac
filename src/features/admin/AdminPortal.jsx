@@ -14,6 +14,7 @@ import { AdminOverview } from "./AdminOverview.jsx";
 import { AdminBusinesses } from "./AdminBusinesses.jsx";
 import { AdminAuditLogs } from "./AdminAuditLogs.jsx";
 import { AdminAnnouncements } from "./AdminAnnouncements.jsx";
+import { AdminPilotSettings } from "./AdminPilotSettings.jsx";
 import {
   checkIsSuperAdmin,
   getAdminDashboardStats,
@@ -162,7 +163,10 @@ export function AdminPortal({
           {[
             { id: "overview", label: "Executive Overview", icon: BarChart3 },
             { id: "businesses", label: "Tenant Directory", icon: Building2 },
-            ...(adminRole === "super_admin" ? [{ id: "announcements", label: "Broadcasts", icon: Megaphone }] : []),
+            ...(adminRole === "super_admin" ? [
+              { id: "pilot", label: "Pilot Controls", icon: Sparkles },
+              { id: "announcements", label: "Broadcasts", icon: Megaphone },
+            ] : []),
             { id: "audit", label: "Audit Timeline", icon: History },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -194,6 +198,7 @@ export function AdminPortal({
         {activeTab === "businesses" && (
           <AdminBusinesses adminRole={adminRole} />
         )}
+        {activeTab === "pilot" && adminRole === "super_admin" && <AdminPilotSettings />}
         {activeTab === "announcements" && adminRole === "super_admin" && <AdminAnnouncements />}
         {activeTab === "audit" && <AdminAuditLogs />}
       </main>

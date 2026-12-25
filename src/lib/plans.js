@@ -5,6 +5,9 @@
  * resource quota limits, and pricing tiers.
  */
 
+// Keep billing disabled until a verified payment flow is reintroduced.
+export const BILLING_ENABLED = false;
+
 export const PLANS = Object.freeze({
   FREE: "free",
   PRO: "pro",
@@ -113,35 +116,91 @@ export const PRO_PERKS = Object.freeze([
 ]);
 
 /**
- * Checks whether a given business holds an active Pro or Enterprise subscription.
+ * Checks whether a business holds an active paid Pro or Enterprise subscription.
+ * Pilot access is intentionally evaluated separately and never changes paid fields.
  */
-export function isProBusiness(business) {
+export function isProBusiness(business, now = Date.now()) {
   if (!business) return false;
   const tier = (business.plan_tier || "").toLowerCase();
   if (tier !== PLANS.PRO && tier !== PLANS.ENTERPRISE) return false;
-
-  // If no expiration date is recorded, treat as lifetime or perpetual
   if (!business.plan_expires_at) return true;
 
   const expiry = new Date(business.plan_expires_at).getTime();
-  return !isNaN(expiry) && expiry > Date.now();
+  return Number.isFinite(expiry) && expiry > now;
+}
+
+export function isActivePilotAccess(pilotAccess, now = Date.now()) {
+  if (!pilotAccess || pilotAccess.status !== "active" || !pilotAccess.expires_at) return false;
+  const expiry = new Date(pilotAccess.expires_at).getTime();
+  return Number.isFinite(expiry) && expiry > now;
+}
+
+export function hasProAccess(business, now = Date.now()) {
+  return isProBusiness(business, now) || isActivePilotAccess(business?.pilot_access, now);
+}
+
+function daysUntil(timestamp, now = Date.now()) {
+  const expiry = new Date(timestamp).getTime();
+  if (!Number.isFinite(expiry) || expiry <= now) return 0;
+  return Math.max(0, Math.ceil((expiry - now) / (1000 * 60 * 60 * 24)));
+}
+
+/** Returns the number of days remaining on a paid subscription. */
+export function getDaysRemaining(business, now = Date.now()) {
+  if (!isProBusiness(business, now)) return 0;
+  if (!business.plan_expires_at) return 999;
+  return daysUntil(business.plan_expires_at, now);
+}
+
+/** Returns the number of days remaining on a pilot entitlement. */
+export function getPilotDaysRemaining(business, now = Date.now()) {
+  if (!isActivePilotAccess(business?.pilot_access, now)) return 0;
+  return daysUntil(business.pilot_access.expires_at, now);
 }
 
 /**
- * Returns how many days remain on an active subscription.
+ * Returns the staff-only grace state after a pilot expires or is revoked.
+ * This does not extend Pro feature access; it only describes the seven-day
+ * period in which existing staff accounts may continue working.
  */
-export function getDaysRemaining(business) {
-  if (!isProBusiness(business)) return 0;
-  if (!business.plan_expires_at) return 999; // Perpetual
-  const diffMs = new Date(business.plan_expires_at).getTime() - Date.now();
-  return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+export function getPilotStaffGraceStatus(business, now = Date.now()) {
+  if (isProBusiness(business, now)) {
+    return { active: false, expired: false, endsAt: null, daysRemaining: 0 };
+  }
+
+  const pilot = business?.pilot_access;
+  if (!pilot || !["active", "expired", "revoked"].includes(pilot.status)) {
+    return { active: false, expired: false, endsAt: null, daysRemaining: 0 };
+  }
+
+  const pilotExpiry = new Date(pilot.expires_at || '').getTime();
+  const isRevoked = pilot.status === 'revoked';
+  const hasEnded = isRevoked || pilot.status === 'expired' || (Number.isFinite(pilotExpiry) && pilotExpiry <= now);
+  if (!hasEnded) {
+    return { active: false, expired: false, endsAt: null, daysRemaining: 0 };
+  }
+
+  const revokedAt = isRevoked ? new Date(pilot.revoked_at || pilot.expires_at || '').getTime() : NaN;
+  const endedAt = Number.isFinite(revokedAt) ? revokedAt : pilotExpiry;
+  if (!Number.isFinite(endedAt)) {
+    return { active: false, expired: false, endsAt: null, daysRemaining: 0 };
+  }
+
+  const endsAt = new Date(endedAt + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const active = endedAt + 7 * 24 * 60 * 60 * 1000 > now;
+  return {
+    active,
+    expired: !active,
+    endsAt,
+    daysRemaining: active ? daysUntil(endsAt, now) : 0,
+  };
 }
 
 /**
  * Checks if a business has access to a specific gated feature.
  */
 export function canAccessFeature(business, featureKey) {
-  if (isProBusiness(business)) return true;
+  if (hasProAccess(business)) return true;
 
   const limits = PLAN_LIMITS[PLANS.FREE];
   switch (featureKey) {
@@ -168,7 +227,7 @@ export function canAccessFeature(business, featureKey) {
  * Returns numeric limit for a business (e.g. maxProducts, maxStaff).
  */
 export function getFeatureLimit(business, limitKey) {
-  const isPro = isProBusiness(business);
-  const tier = isPro ? PLANS.PRO : PLANS.FREE;
+  const hasAccess = hasProAccess(business);
+  const tier = hasAccess ? PLANS.PRO : PLANS.FREE;
   return PLAN_LIMITS[tier]?.[limitKey] ?? 0;
 }

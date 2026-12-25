@@ -1,7 +1,7 @@
 import { Crown, Sparkles, CheckCircle2 } from "lucide-react";
 import { Button } from "./Button.jsx";
 import { usePlan } from "../../hooks/usePlan.js";
-import { PRO_PERKS } from "../../lib/plans.js";
+import { BILLING_ENABLED, PRO_PERKS } from "../../lib/plans.js";
 
 export function ProGate({
   business,
@@ -23,18 +23,18 @@ export function ProGate({
   const displayDescription =
     description ||
     perk?.description ||
-    "Upgrade your store to BizTrac Pro to unlock this capability and accelerate your business.";
+    "This feature requires active pilot or Pro access.";
 
   if (compact) {
     return (
       <div
-        role="button"
-        tabIndex={0}
-        onClick={onUpgrade}
-        onKeyDown={(e) => {
+        role={BILLING_ENABLED ? "button" : undefined}
+        tabIndex={BILLING_ENABLED ? 0 : undefined}
+        onClick={BILLING_ENABLED ? onUpgrade : undefined}
+        onKeyDown={BILLING_ENABLED ? (e) => {
           if (e.key === "Enter" || e.key === " ") onUpgrade?.();
-        }}
-        className="group relative flex cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-3.5 transition hover:border-amber-400 hover:bg-amber-100/70"
+        } : undefined}
+        className={`group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-dashed border-amber-300 bg-amber-50/70 p-3.5 transition ${BILLING_ENABLED ? "cursor-pointer hover:border-amber-400 hover:bg-amber-100/70" : ""}`}
       >
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-xs">
@@ -44,12 +44,12 @@ export function ProGate({
             <p className="text-xs font-black text-slate-900 group-hover:text-amber-900">
               {displayTitle}
             </p>
-            <p className="text-[11px] font-medium text-slate-500">Available on BizTrac Pro</p>
+            <p className="text-[11px] font-medium text-slate-500">Available with active pilot or Pro access</p>
           </div>
         </div>
-        <span className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-black text-white shadow-xs transition group-hover:bg-amber-600">
-          Unlock
-        </span>
+        {BILLING_ENABLED ? (
+          <span className="shrink-0 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-black text-white shadow-xs transition group-hover:bg-amber-600">Unlock</span>
+        ) : null}
       </div>
     );
   }
@@ -61,7 +61,7 @@ export function ProGate({
       </div>
 
       <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-800">
-        <Sparkles className="h-3 w-3" /> BizTrac Pro
+        <Sparkles className="h-3 w-3" /> BizPurse Pro
       </div>
 
       <h3 className="text-xl font-black text-slate-900">{displayTitle}</h3>
@@ -101,16 +101,22 @@ export function ProGate({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-        <Button
-          variant="primary"
-          className="w-full sm:w-auto bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-amber-500/20 hover:from-amber-600 hover:to-amber-700"
-          icon={Crown}
-          onClick={onUpgrade}
-        >
-          Upgrade to Pro
-        </Button>
-      </div>
+      {BILLING_ENABLED ? (
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <Button
+            variant="primary"
+            className="w-full sm:w-auto bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-amber-500/20 hover:from-amber-600 hover:to-amber-700"
+            icon={Crown}
+            onClick={onUpgrade}
+          >
+            Upgrade to Pro
+          </Button>
+        </div>
+      ) : (
+        <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-500">
+          Billing is currently paused while BizPurse pilot businesses are being tested.
+        </p>
+      )}
     </div>
   );
 }

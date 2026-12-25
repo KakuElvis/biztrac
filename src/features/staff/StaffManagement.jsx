@@ -23,7 +23,7 @@ import {
   KeyRound,
   Share2,
 } from "lucide-react";
-import { isProBusiness } from "../../lib/plans.js";
+import { hasProAccess } from "../../lib/plans.js";
 import {
   ROLES,
   ROLE_METADATA,
@@ -116,8 +116,8 @@ export function StaffManagement({
   }, [isOpen, businessId, loadMembers]);
 
   const handleOpenAddModal = () => {
-    if (!isProBusiness(business) && members.length >= 1) {
-      showToast("Multi-Cashier accounts with PINs are a BizTrac Pro feature. Free tier includes 1 account (Owner).", { type: "warn" });
+    if (!hasProAccess(business) && members.length >= 1) {
+      showToast("The Free plan allows one active staff account. Additional staff require active pilot or Pro access.", { type: "warn" });
       onOpenUpgradeModal?.();
       return;
     }
