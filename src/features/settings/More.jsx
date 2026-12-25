@@ -248,27 +248,31 @@ export function More({
           <div>
             <div className="flex items-center gap-2">
               <p className="text-base font-black text-slate-900">
-                {plan?.isPro ? "BizTrac Pro Store" : "BizTrac Free Store"}
+                {plan?.isPilot ? "BizPurse Pilot Store" : plan?.isPaidPro ? "BizPurse Pro Store" : "BizPurse Free Store"}
               </p>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${plan?.isPro ? "bg-amber-500 text-white" : "bg-slate-200 text-slate-700"}`}>
-                {plan?.isPro ? "Active" : "Free"}
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${plan?.isPro ? (plan?.isPilot ? "bg-emerald-600 text-white" : "bg-amber-500 text-white") : "bg-slate-200 text-slate-700"}`}>
+                {plan?.isPilot ? "Pilot access" : plan?.isPaidPro ? "Active" : "Free"}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              {plan?.isPro
-                ? `${plan.daysRemaining} days remaining on your Pro subscription.`
-                : "Free plan: 1 staff account & 50 products limit. Upgrade for unlimited power."}
+              {plan?.isPilot
+                ? `${plan.daysRemaining} days remaining in your business pilot.`
+                : plan?.isPaidPro
+                  ? `${plan.daysRemaining} days remaining on your Pro subscription.`
+                  : "Free plan: 1 staff account & 50 products limit."}
             </p>
           </div>
         </div>
-        <Button
-          variant="primary"
-          icon={Crown}
-          className="bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-amber-500/20 hover:from-amber-600 hover:to-amber-700 shrink-0"
-          onClick={onOpenUpgradeModal}
-        >
-          {plan?.isPro ? "Manage Plan" : "Upgrade to Pro"}
-        </Button>
+        {plan?.billingEnabled ? (
+          <Button
+            variant="primary"
+            icon={Crown}
+            className="bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-amber-500/20 hover:from-amber-600 hover:to-amber-700 shrink-0"
+            onClick={onOpenUpgradeModal}
+          >
+            {plan?.isPro ? "Manage Plan" : "Upgrade to Pro"}
+          </Button>
+        ) : null}
       </section>
 
       {/* Business Overview Header Card */}
@@ -281,7 +285,9 @@ export function More({
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-black text-ink">{business.name}</h2>
               <Badge variant="green">Active</Badge>
-              {plan?.isPro ? (
+              {plan?.isPilot ? (
+                <Badge variant="green">PILOT ACCESS</Badge>
+              ) : plan?.isPaidPro ? (
                 <Badge variant="pro">PRO PLAN</Badge>
               ) : (
                 <Badge variant="slate">FREE PLAN</Badge>

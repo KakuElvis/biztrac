@@ -13,6 +13,8 @@ import {
   listAdminAnnouncements,
   createAdminAnnouncement,
   toggleAnnouncementActive,
+  getPilotSettings,
+  setPilotRegistration,
 } from "../adminService.js";
 
 vi.mock("../../lib/supabase.js", () => ({
@@ -177,6 +179,23 @@ describe("BizPurse Super Admin Portal Service", () => {
       expect(csv).toContain("'+SUM");
       expect(csv).toContain("'@secret");
       expect(csv).toContain("'-10");
+    });
+  });
+
+
+  describe("Pilot registration controls", () => {
+    it("requires a connected Supabase project to load pilot settings", async () => {
+      await expect(getPilotSettings()).rejects.toThrow("connected Supabase project");
+    });
+
+    it("validates pilot registration duration", async () => {
+      await expect(setPilotRegistration({ registrationOpen: true, durationDays: 0 }))
+        .rejects.toThrow("between 1 and 365 days");
+    });
+
+    it("requires an explicit registration state", async () => {
+      await expect(setPilotRegistration({ registrationOpen: null, durationDays: 60 }))
+        .rejects.toThrow("Choose whether pilot registration");
     });
   });
 

@@ -88,6 +88,13 @@ export function AdminAuditLogs() {
             Plan Override
           </span>
         );
+      case "PILOT_ACCESS_REVOKED":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-violet-100 text-violet-800 border border-violet-200">
+            <Sparkles className="h-2.5 w-2.5 text-violet-600" />
+            Pilot Ended
+          </span>
+        );
       case "SUSPEND_STORE":
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-200">

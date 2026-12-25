@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from "../lib/supabase.js";
+import { BILLING_ENABLED } from "../lib/plans.js";
 
 function requireSupabase() {
   if (!supabase) {
@@ -59,12 +60,33 @@ export function toBusiness(row) {
     vat_rate: Number(row.vat_rate ?? local.vat_rate ?? 15.0),
     nhil_rate: Number(row.nhil_rate ?? local.nhil_rate ?? 2.5),
     getfund_rate: Number(row.getfund_rate ?? local.getfund_rate ?? 2.5),
-    plan_tier: row.plan_tier || local.plan_tier || "free",
-    plan_expires_at: row.plan_expires_at || local.plan_expires_at || null,
+    // Subscription entitlements must come from the database, never local storage.
+    plan_tier: row.plan_tier || "free",
+    plan_expires_at: row.plan_expires_at || null,
+    pilot_access: row.pilot_access || null,
     is_suspended: Boolean(row.is_suspended ?? local.is_suspended ?? false),
     suspended_at: row.suspended_at || local.suspended_at || null,
     suspension_reason: row.suspension_reason || local.suspension_reason || null,
   };
+}
+
+async function toBusinessWithPilotAccess(row) {
+  if (!row?.id) return toBusiness(row);
+
+  const { data: pilotAccess, error } = await requireSupabase()
+    .from("business_pilot_access")
+    .select("status, granted_at, expires_at, revoked_at")
+    .eq("business_id", row.id)
+    .maybeSingle();
+
+  if (error) {
+    if (["42P01", "PGRST205"].includes(error.code)) {
+      return toBusiness({ ...row, pilot_access: null });
+    }
+    throw error;
+  }
+
+  return toBusiness({ ...row, pilot_access: pilotAccess });
 }
 
 export async function updateBusiness(businessId, business) {
@@ -118,7 +140,7 @@ export async function updateBusiness(businessId, business) {
       .single();
 
     if (!error && data) {
-      return toBusiness(data);
+      return await toBusinessWithPilotAccess(data);
     }
   } catch (err) {
     console.warn("Full business update with receipt fields failed, falling back to base columns:", err);
@@ -129,21 +151,20 @@ export async function updateBusiness(businessId, business) {
     .from("businesses")
     .update(baseRow)
     .eq("id", businessId)
-    .select("id, name, phone, email, location, logo_url, currency")
+    .select("id, name, phone, email, location, logo_url, currency, plan_tier, plan_expires_at")
     .single();
 
   if (error) throw error;
-  return toBusiness({ ...data, ...updatedLocal });
+  return await toBusinessWithPilotAccess({ ...data, ...updatedLocal });
 }
 
 export async function upgradeBusinessPlan(businessId, { planTier = "pro", durationDays = 30, reference = null, amount = 0, paymentMethod = "momo" } = {}) {
   if (!businessId) throw new Error("Business ID is required to upgrade plan.");
+  if (!BILLING_ENABLED) {
+    throw new Error("Subscription upgrades are unavailable while billing is paused.");
+  }
 
-  const local = getLocalReceiptSettings(businessId);
-  const now = Date.now();
-  const newExpiry = new Date(now + durationDays * 24 * 60 * 60 * 1000).toISOString();
-
-  // 1. Call remote RPC upgrade_business_plan if Supabase is configured
+  // Call the trusted server-side subscription workflow when billing is enabled.
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.rpc("upgrade_business_plan", {
       p_business_id: businessId,
@@ -157,11 +178,6 @@ export async function upgradeBusinessPlan(businessId, { planTier = "pro", durati
     if (error) throw error;
 
     if (data?.success) {
-      saveLocalReceiptSettings(businessId, {
-        ...local,
-        plan_tier: data.plan_tier,
-        plan_expires_at: data.plan_expires_at,
-      });
       return {
         plan_tier: data.plan_tier,
         plan_expires_at: data.plan_expires_at,
@@ -170,16 +186,7 @@ export async function upgradeBusinessPlan(businessId, { planTier = "pro", durati
     }
   }
 
-  // 2. Offline / local fallback when Supabase is not configured
-  saveLocalReceiptSettings(businessId, {
-    ...local,
-    plan_tier: planTier,
-    plan_expires_at: newExpiry,
-  });
-
-  return {
-    plan_tier: planTier,
-    plan_expires_at: newExpiry,
-    is_pro: true,
-  };
+  // Never create a paid entitlement locally. Paid access must be granted by a
+  // trusted server-side payment/admin workflow and read back from Supabase.
+  throw new Error("Subscription upgrades are unavailable while billing is paused.");
 }

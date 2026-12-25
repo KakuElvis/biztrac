@@ -66,8 +66,8 @@ export function Inventory({
   const handleOpenCreateProduct = () => {
     const max = plan?.limits?.maxProducts || 50;
     if (plan && !plan.isPro && totalCount >= max) {
-      showToast(`Free plan limit reached (${max} products). Upgrade to Pro for unlimited inventory!`, { type: "warn" });
-      onOpenUpgradeModal?.();
+      showToast(`Free plan limit reached (${max} products). Active pilot or Pro access is required for more inventory.`, { type: "warn" });
+      if (plan?.billingEnabled) onOpenUpgradeModal?.();
       return;
     }
     setIsCreatingProduct(true);
@@ -1519,15 +1519,16 @@ function PaginationBar({
         <span className="font-bold text-ink">{totalCount}</span> products
         {!plan?.isPro && (
           <span className="ml-2 text-slate-400">
-            (50 Free Limit -{" "}
-            <button
-              type="button"
-              onClick={onOpenUpgradeModal}
-              className="text-amber-600 underline font-bold hover:text-amber-700"
-            >
-              Go Pro for Unlimited
-            </button>
-            )
+            (50 product Free plan limit)
+            {plan?.billingEnabled ? (
+              <button
+                type="button"
+                onClick={onOpenUpgradeModal}
+                className="ml-1 text-amber-600 underline font-bold hover:text-amber-700"
+              >
+                Go Pro for Unlimited
+              </button>
+            ) : null}
           </span>
         )}
       </div>

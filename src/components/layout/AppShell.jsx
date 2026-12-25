@@ -192,10 +192,10 @@ export function AppShell({
               </button>
               <div className="flex items-center gap-2">
                 {plan?.isPro ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-2 py-0.5 text-[10px] font-black uppercase text-white shadow-xs">
-                    <Crown className="h-3 w-3" /> PRO
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase text-white shadow-xs ${plan?.isPilot ? "bg-emerald-600" : "bg-gradient-to-r from-amber-500 to-amber-600"}`}>
+                    <Crown className="h-3 w-3" /> {plan?.isPilot ? "PILOT" : "PRO"}
                   </span>
-                ) : (
+                ) : plan?.billingEnabled ? (
                   <button
                     type="button"
                     onClick={onOpenUpgradeModal}
@@ -203,7 +203,7 @@ export function AppShell({
                   >
                     <Sparkles className="h-3 w-3 text-amber-600" /> Pro
                   </button>
-                )}
+                ) : null}
                 {isSuperAdmin && (
                   <button
                     type="button"
@@ -235,10 +235,10 @@ export function AppShell({
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-xs font-medium text-slate-500">{business.location}</p>
                     {plan?.isPro ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-xs">
-                        <Crown className="h-3 w-3" /> PRO
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-xs ${plan?.isPilot ? "bg-emerald-600" : "bg-gradient-to-r from-amber-500 to-amber-600"}`}>
+                        <Crown className="h-3 w-3" /> {plan?.isPilot ? "PILOT" : "PRO"}
                       </span>
-                    ) : (
+                    ) : plan?.billingEnabled ? (
                       <button
                         type="button"
                         onClick={onOpenUpgradeModal}
@@ -246,7 +246,7 @@ export function AppShell({
                       >
                         <Sparkles className="h-3 w-3 text-amber-600" /> Upgrade
                       </button>
-                    )}
+                    ) : null}
                     {permissions?.roleMeta && (
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider border ${permissions.roleMeta.badgeBg}`}>
                         {permissions.roleMeta.shortLabel}
@@ -324,6 +324,31 @@ export function AppShell({
           </header>
 
           <div className="screen-pad mx-auto max-w-5xl pt-4 space-y-3">
+            {!isCashier && plan?.staffGraceActive ? (
+              <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-sm">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                <div>
+                  <p className="font-black">Your pilot has ended — staff grace period is active.</p>
+                  <p className="mt-1 font-medium">
+                    Existing staff can continue working until {new Date(plan.staffGraceEndsAt).toLocaleDateString("en-GB")}.
+                    Contact BizPurse to arrange an upgrade before then to keep multi-staff access. Your Pro features are no longer included in the pilot.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
+            {!isCashier && plan?.staffGraceExpired ? (
+              <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-950 shadow-sm">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" />
+                <div>
+                  <p className="font-black">Your staff grace period has ended.</p>
+                  <p className="mt-1 font-medium">
+                    Additional staff access is restricted. Upgrade your business plan to restore staff accounts; existing staff records have been preserved.
+                  </p>
+                </div>
+              </div>
+            ) : null}
+
             {permissions?.isSimulating ? (
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl bg-amber-500 px-4 py-3 text-xs font-black text-white shadow-md animate-in fade-in slide-in-from-top duration-200">
                 <div className="flex items-center gap-2">
@@ -567,7 +592,7 @@ export function AppShell({
 
             {/* Drawer Footer */}
             <div className="border-t border-slate-100 p-4 space-y-2 bg-slate-50/50">
-              {!plan?.isPro && (
+              {plan?.billingEnabled && !plan?.isPro && (
                 <button
                   type="button"
                   onClick={() => {

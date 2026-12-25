@@ -1,21 +1,21 @@
 import { useState } from "react";
-import { X, Crown, Check, Sparkles, ShieldCheck, Zap } from "lucide-react";
+import { X, Crown, Check, Sparkles, ShieldCheck } from "lucide-react";
 import { Button } from "../common/Button.jsx";
 import { showToast } from "../../lib/toast.js";
-import { PLAN_PRICING, PRO_PERKS, isProBusiness, getDaysRemaining } from "../../lib/plans.js";
+import { BILLING_ENABLED, PLAN_PRICING, PRO_PERKS, isProBusiness, getDaysRemaining } from "../../lib/plans.js";
 import { upgradeBusinessPlan } from "../../services/businessService.js";
 
 export function UpgradeModal({ isOpen, onClose, business, onPlanUpdated }) {
   const [billingCycle, setBillingCycle] = useState("annual"); // "monthly" | "annual"
   const [isUpgrading, setIsUpgrading] = useState(false);
 
-  if (!isOpen) return null;
+  if (!BILLING_ENABLED || !isOpen) return null;
 
   const isPro = isProBusiness(business);
   const daysLeft = getDaysRemaining(business);
   const selectedPlan = PLAN_PRICING[billingCycle];
 
-  const handleUpgrade = async (isDemo = false) => {
+  const handleUpgrade = async () => {
     if (!business?.id) {
       showToast("Store information not loaded.", { type: "error" });
       return;
@@ -24,22 +24,15 @@ export function UpgradeModal({ isOpen, onClose, business, onPlanUpdated }) {
     try {
       setIsUpgrading(true);
       const duration = selectedPlan.durationDays;
-      const ref = isDemo ? `DEMO-${Date.now()}` : `MOMO-${Date.now()}`;
-
       const res = await upgradeBusinessPlan(business.id, {
         planTier: "pro",
         durationDays: duration,
-        reference: ref,
-        amount: isDemo ? 0 : selectedPlan.amount,
-        paymentMethod: isDemo ? "demo" : "momo",
+        reference: `UPG-${Date.now()}`,
+        amount: selectedPlan.amount,
+        paymentMethod: "momo",
       });
 
-      showToast(
-        isDemo
-          ? "Demo Pro activated! Enjoy full Pro capabilities."
-          : `Upgraded to BizTrac Pro (${selectedPlan.label})!`,
-        { type: "success" }
-      );
+      showToast(`Upgraded to BizPurse Pro (${selectedPlan.label})!`, { type: "success" });
 
       if (onPlanUpdated) {
         onPlanUpdated({
@@ -84,7 +77,7 @@ export function UpgradeModal({ isOpen, onClose, business, onPlanUpdated }) {
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-black uppercase tracking-wider backdrop-blur-xs mb-1">
-            <Sparkles className="h-3.5 w-3.5 text-amber-200" /> BizTrac Pro
+            <Sparkles className="h-3.5 w-3.5 text-amber-200" /> BizPurse Pro
           </div>
           <h2 className="text-2xl font-black tracking-tight text-white">
             Unlock Full Power For Your Business
@@ -174,16 +167,6 @@ export function UpgradeModal({ isOpen, onClose, business, onPlanUpdated }) {
 
         {/* Footer Actions */}
         <div className="border-t border-slate-100 bg-slate-50/70 p-4 sm:p-6 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => handleUpgrade(true)}
-            disabled={isUpgrading}
-            className="text-xs font-bold text-slate-500 hover:text-slate-800 transition inline-flex items-center gap-1"
-          >
-            <Zap className="h-3.5 w-3.5 text-amber-500" />
-            <span>Instant Demo Pro</span>
-          </button>
-
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Button variant="secondary" onClick={onClose} disabled={isUpgrading} className="flex-1 sm:flex-initial">
               Cancel
@@ -193,7 +176,7 @@ export function UpgradeModal({ isOpen, onClose, business, onPlanUpdated }) {
               className="flex-1 sm:flex-initial bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-amber-500/25 hover:from-amber-600 hover:to-amber-700"
               icon={Crown}
               isLoading={isUpgrading}
-              onClick={() => handleUpgrade(false)}
+              onClick={handleUpgrade}
             >
               {isPro ? "Extend Pro Plan" : "Upgrade with MoMo / Card"}
             </Button>

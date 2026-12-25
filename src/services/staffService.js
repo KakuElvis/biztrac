@@ -2,6 +2,7 @@ import { isSupabaseConfigured } from "../lib/supabase.js";
 import { requireSupabase } from "./serviceUtils.js";
 import { normalizeRole, ROLES } from "../features/staff/permissions.js";
 import { toBusiness } from "./businessService.js";
+import { getPilotStaffGraceStatus } from "../lib/plans.js";
 
 const LOCAL_STAFF_STORAGE_KEY = "biztrac_local_staff_v1";
 const GLOBAL_STAFF_REGISTRY_KEY = "biztrac_staff_registry_v1";
@@ -676,7 +677,10 @@ export async function loginWithStaffId({ staffId, password }) {
           rpcErr.message.includes("found") ||
           rpcErr.message.includes("Staff ID") ||
           rpcErr.message.includes("locked") ||
-          rpcErr.message.includes("attempt"))
+          rpcErr.message.includes("attempt") ||
+          rpcErr.message.toLowerCase().includes("grace period") ||
+          rpcErr.message.toLowerCase().includes("upgrade") ||
+          rpcErr.message.toLowerCase().includes("pilot access"))
       ) {
         throw rpcErr;
       }
@@ -714,6 +718,15 @@ export async function loginWithStaffId({ staffId, password }) {
 
   if (!foundMember) {
     throw new Error(`Staff ID "${cleanId}" not found. Please verify with your store owner.`);
+  }
+
+  // If a previously synced business snapshot confirms that its pilot grace
+  // period has ended, do not let the offline fallback bypass the server rule.
+  const cachedBusinessForGrace = getCachedBusiness(foundMember.businessId);
+  if (cachedBusinessForGrace && getPilotStaffGraceStatus(cachedBusinessForGrace).expired) {
+    throw new Error(
+      "Your pilot has ended and the 7-day staff grace period has expired. Ask the business owner to upgrade BizPurse to restore staff access."
+    );
   }
 
   // Check if account is locked locally

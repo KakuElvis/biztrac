@@ -348,8 +348,8 @@ export function Reports({
 
   const handleExportCsv = () => {
     if (plan && !plan.canAccess("data_export")) {
-      showToast("Spreadsheet exports (Excel / CSV) are a BizTrac Pro feature.", { type: "warn" });
-      onOpenUpgradeModal?.();
+      showToast("Spreadsheet exports require active pilot or Pro access.", { type: "warn" });
+      if (plan?.billingEnabled) onOpenUpgradeModal?.();
       return;
     }
     exportReportCsv(business, summary, lowStock, reportRange, reportStartDate, reportEndDate);

@@ -105,8 +105,26 @@ export async function getWorkspace(userId) {
   if (error) throw error;
   if (!data?.businesses) return null;
 
+  // Pilot entitlement is a separate, server-owned record. The RLS policy on
+  // business_pilot_access limits this lookup to members of this business.
+  let pilotAccess = null;
+  const { data: pilotData, error: pilotError } = await requireSupabase()
+    .from("business_pilot_access")
+    .select("status, granted_at, expires_at, revoked_at")
+    .eq("business_id", data.businesses.id)
+    .maybeSingle();
+
+  if (pilotError) {
+    // Allow staged deployment where the frontend is briefly ahead of the DB
+    // migration, but fail on all other data/permission errors.
+    if (!["42P01", "PGRST205"].includes(pilotError.code)) throw pilotError;
+    console.warn("[authService] Pilot access table is not available yet; treating this business as non-pilot.");
+  } else {
+    pilotAccess = pilotData;
+  }
+
   return {
     role: data.role,
-    business: toBusiness(data.businesses),
+    business: toBusiness({ ...data.businesses, pilot_access: pilotAccess }),
   };
 }

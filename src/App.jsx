@@ -6,7 +6,7 @@ import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { usePlan } from "./hooks/usePlan.js";
 import { UpgradeModal } from "./components/subscription/UpgradeModal.jsx";
 import { ProGate } from "./components/common/ProGate.jsx";
-import { PRO_FEATURES } from "./lib/plans.js";
+import { BILLING_ENABLED, PRO_FEATURES } from "./lib/plans.js";
 import { AuthScreen, PasswordRecoveryScreen } from "./features/auth/AuthScreen.jsx";
 import { getRepository } from "./services/repositories/dataRepository.js";
 import { useAuthSession } from "./hooks/useAuthSession.js";
@@ -312,7 +312,11 @@ export default function App() {
     fetchProductStockTimeline,
     refreshAnalytics,
     resetAnalytics,
-  } = useAnalytics(repository, businessId, permissions.canViewProfit);
+  } = useAnalytics(
+    repository,
+    businessId,
+    permissions.canViewProfit && plan.canAccess(PRO_FEATURES.PROFIT_ANALYTICS)
+  );
 
   const {
     customers,
@@ -620,7 +624,9 @@ export default function App() {
       previewRole={previewRole}
       onSetPreviewRole={setPreviewRole}
       plan={plan}
-      onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+      onOpenUpgradeModal={() => {
+        if (BILLING_ENABLED && !plan.isPilot) setIsUpgradeModalOpen(true);
+      }}
       isSuperAdmin={isSuperAdmin}
     >
       <ErrorBoundary>
@@ -629,13 +635,17 @@ export default function App() {
             <ProGate
               business={business}
               feature={PRO_FEATURES.INVOICING}
-              onUpgrade={() => setIsUpgradeModalOpen(true)}
+              onUpgrade={() => {
+                if (BILLING_ENABLED && !plan.isPilot) setIsUpgradeModalOpen(true);
+              }}
             />
           ) : (
             <Screen
           business={business}
           plan={plan}
-          onOpenUpgradeModal={() => setIsUpgradeModalOpen(true)}
+          onOpenUpgradeModal={() => {
+            if (BILLING_ENABLED && !plan.isPilot) setIsUpgradeModalOpen(true);
+          }}
           onExitAdmin={() => handleNavigate("dashboard")}
           currentUser={session?.user}
           permissions={permissions}
@@ -644,7 +654,7 @@ export default function App() {
           canDeleteProducts={permissions.canDeleteProducts}
           canManageCategories={permissions.canManageCategories}
           canForgiveDebt={permissions.canForgiveDebt}
-          canViewProfit={permissions.canViewProfit}
+          canViewProfit={permissions.canViewProfit && plan.canAccess(PRO_FEATURES.PROFIT_ANALYTICS)}
           canViewCostPrice={permissions.canViewCostPrice}
           canManageSettings={permissions.canManageSettings}
           canManageStaff={permissions.canManageStaff}
@@ -712,7 +722,7 @@ export default function App() {
         </Suspense>
       </ErrorBoundary>
       <UpgradeModal
-        isOpen={isUpgradeModalOpen}
+        isOpen={BILLING_ENABLED && isUpgradeModalOpen && !plan.isPilot}
         onClose={() => setIsUpgradeModalOpen(false)}
         business={business}
         onPlanUpdated={handlePlanUpdated}
